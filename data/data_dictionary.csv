@@ -1,0 +1,18 @@
+Column,Unit,Description
+Well_ID,text,Unique well name (W-01 to W-12). Hypothetical wells.
+Production_Date,date,Month-end date of the monthly observation (Jan 2024 to Dec 2025).
+Month_No,integer,"Months on production, 1 to 24."
+Porosity_pct,%,Pore volume / bulk volume x 100. Fixed per well.
+Permeability_mD,millidarcy,Ability of the rock to let fluid flow. Fixed per well.
+Sw_pct,%,Water saturation: share of pore volume filled with water.
+Sg_pct,%,Gas saturation: share of pore volume filled with gas.
+So_pct,%,Oil saturation: share of pore volume filled with oil (100 - Sw - Sg).
+Pi_psi,psi,Initial reservoir pressure at start of production. Fixed per well.
+Pressure_psi,psi,Reservoir pressure measured in that month.
+Oil_rate_STBd,STB/day,Average oil production rate in the month.
+Water_rate_STBd,STB/day,Average water production rate in the month.
+Gas_rate_Mscfd,Mscf/day,Average gas production rate in the month.
+Monthly_Oil_STB,STB,Oil produced in the month (rate x days in month).
+Cum_Oil_STB,STB,Running total of oil produced since the well started.
+Water_cut_pct,%,Water rate / (oil rate + water rate) x 100.
+OOIP_STB,STB,"Assumed original oil in place for the well. Illustrative only, used for recovery factor."
