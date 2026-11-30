@@ -1,0 +1,265 @@
+// ============================================================
+// Reservoir Characterisation & Production Analytics - DAX (final)
+// Synthetic educational data. Not a validated reservoir model.
+//
+// IMPORTANT: replace "reservoir_production_clean" with the exact
+// table name shown in YOUR Power BI Fields pane (Ctrl+H in a text
+// editor to find and replace before pasting).
+// ============================================================
+
+
+// ---------------- A. CALCULATED COLUMNS ----------------
+// (Table view > New column. Paste one at a time.)
+
+Pressure Drop psi =
+IF (
+    ISBLANK ( reservoir_production_clean[Pressure_psi] )
+        || ISBLANK ( reservoir_production_clean[Pi_psi] ),
+    BLANK (),
+    reservoir_production_clean[Pi_psi]
+        - reservoir_production_clean[Pressure_psi]
+)
+
+Pressure Depletion % =
+DIVIDE (
+    reservoir_production_clean[Pressure Drop psi],
+    reservoir_production_clean[Pi_psi]
+) * 100
+
+Recovery Factor % Row =
+DIVIDE (
+    reservoir_production_clean[Cum_Oil_STB],
+    reservoir_production_clean[OOIP_STB]
+) * 100
+
+GOR scf/STB =
+DIVIDE (
+    reservoir_production_clean[Gas_rate_Mscfd] * 1000,
+    reservoir_production_clean[Oil_rate_STBd]
+)
+
+Saturation Check =
+reservoir_production_clean[Sw_pct]
+    + reservoir_production_clean[Sg_pct]
+    + reservoir_production_clean[So_pct]
+
+Saturation Status =
+IF (
+    ABS ( reservoir_production_clean[Saturation Check] - 100 ) <= 0.1,
+    "Valid",
+    "Check"
+)
+
+Permeability Class =
+SWITCH (
+    TRUE (),
+    ISBLANK ( reservoir_production_clean[Permeability_mD] ), "Missing",
+    reservoir_production_clean[Permeability_mD] < 50, "Low (<50 mD)",
+    reservoir_production_clean[Permeability_mD] <= 150, "Moderate (50-150 mD)",
+    "High (>150 mD)"
+)
+
+
+// ---------------- B. MEASURES ----------------
+// (Home > New measure. Paste one at a time.)
+
+Total Oil Produced =
+SUM ( reservoir_production_clean[Monthly_Oil_STB] )
+
+Total Cum Oil =
+SUMX (
+    VALUES ( reservoir_production_clean[Well_ID] ),
+    CALCULATE (
+        MAX ( reservoir_production_clean[Cum_Oil_STB] )
+    )
+)
+
+Total OOIP =
+SUMX (
+    VALUES ( reservoir_production_clean[Well_ID] ),
+    CALCULATE (
+        MAX ( reservoir_production_clean[OOIP_STB] )
+    )
+)
+
+Recovery Factor % =
+DIVIDE ( [Total Cum Oil], [Total OOIP] ) * 100
+
+Avg Porosity % =
+AVERAGE ( reservoir_production_clean[Porosity_pct] )
+
+Avg Permeability mD =
+AVERAGE ( reservoir_production_clean[Permeability_mD] )
+
+Avg Pressure psi =
+AVERAGE ( reservoir_production_clean[Pressure_psi] )
+
+Avg Pressure Depletion % =
+AVERAGE ( reservoir_production_clean[Pressure Depletion %] )
+
+Avg Oil Rate =
+AVERAGE ( reservoir_production_clean[Oil_rate_STBd] )
+
+Water Cut % =
+DIVIDE (
+    SUM ( reservoir_production_clean[Water_rate_STBd] ),
+    SUM ( reservoir_production_clean[Water_rate_STBd] )
+        + SUM ( reservoir_production_clean[Oil_rate_STBd] )
+) * 100
+
+// Month 1 / Month 24 ignore any date or Month_No slicer (the Well filter still applies).
+// Use them in cards, tables or bars by well. Do NOT use them on a chart with Month_No on the axis.
+Oil Rate Month 1 =
+CALCULATE (
+    AVERAGE ( reservoir_production_clean[Oil_rate_STBd] ),
+    REMOVEFILTERS (
+        reservoir_production_clean[Month_No],
+        reservoir_production_clean[Production_Date]
+    ),
+    reservoir_production_clean[Month_No] = 1
+)
+
+Oil Rate Month 24 =
+CALCULATE (
+    AVERAGE ( reservoir_production_clean[Oil_rate_STBd] ),
+    REMOVEFILTERS (
+        reservoir_production_clean[Month_No],
+        reservoir_production_clean[Production_Date]
+    ),
+    reservoir_production_clean[Month_No] = 24
+)
+
+Rate Decline % =
+DIVIDE (
+    [Oil Rate Month 1] - [Oil Rate Month 24],
+    [Oil Rate Month 1]
+) * 100
+
+Valid Saturation Records =
+CALCULATE (
+    COUNTROWS ( reservoir_production_clean ),
+    reservoir_production_clean[Saturation Status] = "Valid"
+)
+
+// ---------------- C. PRESSURE MEASURES (Page 3) ----------------
+// "Latest" = each well's most recent month WITH a pressure reading.
+// Only W-12 needs the fallback (its Dec 2025 reading is blank, so it uses Nov 2025).
+// W-08 is blank in Nov 2025 but has a Dec 2025 reading, so its latest is Dec 2025.
+// AVERAGEX makes the total-level card the average of each well's latest reading.
+Initial Pressure psi =
+AVERAGE ( reservoir_production_clean[Pi_psi] )
+
+Latest Pressure psi =
+AVERAGEX (
+    VALUES ( reservoir_production_clean[Well_ID] ),
+    CALCULATE (
+        LASTNONBLANKVALUE (
+            reservoir_production_clean[Production_Date],
+            MAX ( reservoir_production_clean[Pressure_psi] )
+        )
+    )
+)
+
+// Use this (not Avg Pressure Depletion %) for the Depletion vs Recovery scatter and cards.
+Well Pressure Depletion % =
+DIVIDE (
+    [Initial Pressure psi] - [Latest Pressure psi],
+    [Initial Pressure psi]
+) * 100
+
+// Data-quality KPI for Page 3. Expected unfiltered: 5 readings, 4 wells.
+Missing Pressure Readings =
+COUNTROWS (
+    FILTER (
+        reservoir_production_clean,
+        ISBLANK ( reservoir_production_clean[Pressure_psi] )
+    )
+)
+
+Wells With Missing Pressure =
+CALCULATE (
+    DISTINCTCOUNT ( reservoir_production_clean[Well_ID] ),
+    FILTER (
+        reservoir_production_clean,
+        ISBLANK ( reservoir_production_clean[Pressure_psi] )
+    )
+)
+
+
+// ---------------- D. GOR MEASURE (Page 4) ----------------
+// Use this for KPI cards and the GOR trend chart.
+// Do NOT use the calculated column "GOR scf/STB" in cards or trend charts:
+// it sums across wells and gives inflated values.
+Overall GOR scf/STB =
+DIVIDE (
+    SUM ( reservoir_production_clean[Gas_rate_Mscfd] ) * 1000,
+    SUM ( reservoir_production_clean[Oil_rate_STBd] )
+)
+
+
+// ---------------- E. USAGE NOTES ----------------
+// - Sw_pct, Sg_pct, So_pct, Porosity_pct, Permeability_mD: set to AVERAGE (not Sum) in charts and tables.
+// - Oil_rate_STBd in scatter charts: use [Avg Oil Rate] or [Oil Rate Month 1], not a raw Sum.
+// - Rate Decline % is an endpoint comparison (Month 1 vs Month 24), not an Arps decline forecast.
+// - Reconciliation check: unfiltered [Total Oil Produced] should equal [Total Cum Oil] (2,114,401 STB).
+
+
+// ---------------- F. MEASURES ADDED FOR THE FINAL DESIGN ----------------
+Well Count =
+DISTINCTCOUNT ( reservoir_production_clean[Well_ID] )
+
+// Field rates: field total in a monthly chart, 24-month average in a card or by-well chart.
+Avg Field Oil Rate STB/d =
+DIVIDE (
+    SUM ( reservoir_production_clean[Oil_rate_STBd] ),
+    DISTINCTCOUNT ( reservoir_production_clean[Production_Date] )
+)
+
+Avg Field Gas Rate Mscf/d =
+DIVIDE (
+    SUM ( reservoir_production_clean[Gas_rate_Mscfd] ),
+    DISTINCTCOUNT ( reservoir_production_clean[Production_Date] )
+)
+
+Avg Field Water Rate STB/d =
+DIVIDE (
+    SUM ( reservoir_production_clean[Water_rate_STBd] ),
+    DISTINCTCOUNT ( reservoir_production_clean[Production_Date] )
+)
+
+Avg Sw % =
+AVERAGE ( reservoir_production_clean[Sw_pct] )
+
+Selected Well Title =
+"Reservoir Performance — "
+    & SELECTEDVALUE ( reservoir_production_clean[Well_ID], "All Wells" )
+
+// ---- Saturation donut (Modeling > New table, then the measure) ----
+Saturation Phase =
+DATATABLE ( "Phase", STRING, { { "Oil" }, { "Water" }, { "Gas" } } )
+
+Saturation Value =
+SWITCH (
+    SELECTEDVALUE ( 'Saturation Phase'[Phase] ),
+    "Oil", AVERAGE ( reservoir_production_clean[So_pct] ),
+    "Water", AVERAGE ( reservoir_production_clean[Sw_pct] ),
+    "Gas", AVERAGE ( reservoir_production_clean[Sg_pct] )
+)
+
+// ---- Property summary table (optional) ----
+Property List =
+DATATABLE (
+    "Property", STRING,
+    { { "Porosity %" }, { "Permeability mD" }, { "Water Saturation %" }, { "Gas Saturation %" }, { "Oil Saturation %" } }
+)
+
+Property Mean =
+SWITCH (
+    SELECTEDVALUE ( 'Property List'[Property] ),
+    "Porosity %", AVERAGE ( reservoir_production_clean[Porosity_pct] ),
+    "Permeability mD", AVERAGE ( reservoir_production_clean[Permeability_mD] ),
+    "Water Saturation %", AVERAGE ( reservoir_production_clean[Sw_pct] ),
+    "Gas Saturation %", AVERAGE ( reservoir_production_clean[Sg_pct] ),
+    "Oil Saturation %", AVERAGE ( reservoir_production_clean[So_pct] )
+)
+// Property Min / Property Max / Property Std Dev: same SWITCH, using MIN, MAX and STDEV.P instead of AVERAGE.
