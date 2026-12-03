@@ -31,7 +31,9 @@ df["Pressure_Depletion_pct"] = df["Pressure_Drop_psi"] / df["Pi_psi"] * 100
 df["Recovery_Factor_pct"] = df["Cum_Oil_STB"] / df["OOIP_STB"] * 100
 df["GOR_scf_STB"] = df["Gas_rate_Mscfd"] * 1000 / df["Oil_rate_STBd"]
 df["Sat_Check"] = df["Sw_pct"] + df["Sg_pct"] + df["So_pct"]                 # should be 100
-print("Saturation check (min, max):", df["Sat_Check"].min().round(1), df["Sat_Check"].max().round(1))
+print("Saturation check (min, max):",
+      round(df["Sat_Check"].min(), 1),
+      round(df["Sat_Check"].max(), 1))
 
 # ---------- 3. One row per well ----------
 first = df[df["Month_No"] == 1].set_index("Well_ID")
