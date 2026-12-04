@@ -61,7 +61,16 @@ Design: dark petroleum theme (navy `#142B35`, teal `#203F46`). Oil is gold, gas 
 - Use `Overall GOR scf/STB` for GOR cards and trends, and average (not sum) saturation, porosity and permeability in charts.
 - Field rate measures (`Avg Field Oil/Gas/Water Rate`) give the field total in a monthly chart and the 24-month average in a card, so rates are never summed across months.
 - Missing pressure readings are shown as gaps in the pressure trend and are not filled in.
+  
+## Validation
 
+Power BI results were cross-checked against an independent Python calculation:
+
+- Cumulative oil, recovery factor and rate decline for all 12 wells matched between Power BI and `well_summary.csv` (within rounding).
+- Final-month water cut matched the Python values.
+- Saturation check: Sw + Sg + So = 100% for all 288 records.
+- A hand calculation for W-05 (recovery factor about 3.34%) agreed with both.
+  
 ## Limitations
 - Synthetic data with simplified relationships; no real geology, fluid properties or well interference.
 - 12 wells is too few for statistical conclusions.
